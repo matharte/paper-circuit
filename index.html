@@ -3,201 +3,120 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>종이회로 도안 — 3단 접이식 회로 카드</title>
-  <meta name="description" content="3단 접이식 카드에 LED·스위치·구리테이프 회로를 설계하고 직렬·병렬 회로를 점검해 보는 종이회로 도안 웹앱. 모든 그림은 이 기기 안에서만 그려져요.">
+  <title>Math Arte 종이회로 설계도</title>
+  <meta name="description" content="네이비 카드 위에 전구(LED)·스위치·동전전지를 놓고 구리테이프 전선으로 이어, 불이 들어오는지 점검해 보는 Math Arte 종이회로 설계도. 모든 그림은 이 기기 안에서만 그려져요.">
   <meta name="theme-color" content="#F4F2EE">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="종이회로 도안">
+  <meta name="apple-mobile-web-app-title" content="종이회로 설계도">
   <meta name="format-detection" content="telephone=no">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=20261229-1">
+  <link rel="stylesheet" href="style.css?v=20261229-simple1">
 </head>
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
-    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.2 2.5 5.4 13.4h5.3l-1.1 8.1 8.1-11.2h-5.4z"/></symbol>
-    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M12 3.2a6 6 0 0 0-3.6 10.8c.6.5 1 1.3 1 2.1v.4h5.2v-.4c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3.2z"/><path d="M9.7 19.4h4.6M10.5 21.6h3"/></symbol>
-    <symbol id="i-switch" viewBox="0 0 24 24"><circle cx="5.2" cy="15.6" r="1.9"/><circle cx="18.8" cy="15.6" r="1.9"/><path d="M6.8 14.2 16.4 7.2"/><path d="M2 15.6h1.3M20.7 15.6H22"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.6 4.4 4.4L19 7.4"/></symbol>
-    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.6 2.8 19.4h18.4z"/><path d="M12 9.6v4.6M12 16.9v.2"/></symbol>
-    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
-    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5L16.5 11"/><path d="M5 19.5h14"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.4 2.2 5.2 13.6h5.2L9.2 21.8 17.8 10h-5.3z" fill="currentColor"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.2h6M10.3 21h3.4M12 3.2a6.2 6.2 0 0 0-3.8 11.1c.6.5 1 1.2 1 2v.2h5.6v-.2c0-.8.4-1.5 1-2A6.2 6.2 0 0 0 12 3.2z"/></g></symbol>
+    <symbol id="i-switch" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3.4 14.6h2.1M18.5 14.6h2.1M5.7 14.6 16.6 7.4"/><circle cx="5.4" cy="14.6" r="1.6"/><circle cx="18.6" cy="14.6" r="1.6"/></g></symbol>
+    <symbol id="i-cell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="8.2" width="16.6" height="7.6" rx="2"/><path d="M21 10.6v2.8M5.8 12h3.2M7.4 10.4v3.2"/></g></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.3 4.7a1.6 1.6 0 0 1 2.3 0l.7.7a1.6 1.6 0 0 1 0 2.3L8 19z"/><path d="M14.4 6.6l3 3"/></g></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14.2 4.2 9.4 9 4.6"/><path d="M4.2 9.4h10.6a5.2 5.2 0 0 1 0 10.4h-3.4"/></g></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 15.6 14 6.2a2 2 0 0 1 2.8 0l1.6 1.6a2 2 0 0 1 0 2.8L10 19H8.4z"/><path d="M9 11.4l4.2 4.2M5 19h14.5"/></g></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.2"/><path d="M19.4 4.6v4.6h-4.6"/></g></symbol>
+    <symbol id="i-rot" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 12a7.4 7.4 0 1 0 2.2-5.2"/><path d="M4.6 4.6v4.6h4.6"/></g></symbol>
+    <symbol id="i-flip" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.2h13.4l-3.2-3.2M20 15.8H6.6l3.2 3.2"/></g></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.6 4.6L19 7.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8 2.9 19.4h18.2z"/><path d="M12 9.8v4.5M12 17v.2"/></g></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
   </defs>
 </svg>
 
-<header class="topbar">
-  <div class="brand">
-    <svg class="logo" aria-hidden="true"><use href="#i-bolt"/></svg>
-    <h1>종이회로 도안</h1>
-  </div>
-  <a class="arte-badge" href="https://www.instagram.com/math__arte/" target="_blank" rel="noopener">Math Arte · @math__arte</a>
-</header>
-
-<main class="stage" id="stage">
-  <div class="scene" id="scene">
-    <div class="card" id="card">
-      <div class="panel left" id="panelLeft">
-        <div class="face front" id="face2">
-          <div class="face-tag">2면 · 안쪽</div>
-        </div>
-        <div class="face back" id="face1">
-          <canvas id="cv1" width="900" height="1152"></canvas>
-          <div class="holes" id="holes"></div>
-          <div class="face-tag tag-top" id="tag1">1면 · 표지</div>
-        </div>
-      </div>
-      <div class="panel center" id="panelCenter">
-        <div class="face front" id="face3">
-          <canvas id="cv3" width="900" height="1152"></canvas>
-          <div class="face-tag tag-top" id="tag3">3면 · 회로도</div>
-        </div>
-        <div class="face back" id="face3b">
-          <div class="face-tag">카드 뒷면</div>
-        </div>
-      </div>
-      <div class="panel right" id="panelRight">
-        <div class="face front" id="face4">
-          <div class="face-tag">4면 · 안쪽</div>
-        </div>
-        <div class="face back" id="face5">
-          <canvas id="cv5" width="900" height="1152"></canvas>
-          <div class="letter" id="letterText"></div>
-          <div class="face-tag tag-top" id="tag5">5면 · 편지</div>
-        </div>
-      </div>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark"><svg aria-hidden="true"><use href="#i-bolt"/></svg></span>
+      <h1>Math Arte 종이회로 설계도</h1>
     </div>
-  </div>
-  <div class="result" id="resultBanner" hidden></div>
-  <div class="caption" id="caption"></div>
-</main>
+    <a class="arte-link" href="https://instagram.com/math__arte" target="_blank" rel="noopener" aria-label="Instagram @math__arte">@math__arte</a>
+  </header>
 
-<section class="sheet" id="sheet">
-  <div class="sheet-head" id="sheetHead">
-    <span class="grip" id="sheetGrip"><i></i><i></i><i></i><em>여기를 끌어 위치 이동</em></span>
-    <button type="button" class="collapse" id="collapseBtn">접기 ▾</button>
-  </div>
-  <div class="sheet-body" id="sheetBody">
+  <main class="layout">
+    <section class="stage">
+      <div class="banner" id="banner" hidden role="status" aria-live="polite">
+        <span class="banner-ic"><svg aria-hidden="true"><use id="bannerUse" href="#i-check"/></svg></span>
+        <div class="banner-tx">
+          <div class="banner-head" id="bannerHead"></div>
+          <div class="banner-lines" id="bannerLines"></div>
+        </div>
+      </div>
 
-    <section class="step-sec" data-step="1">
-      <div class="sec-title">카드 종이 색</div>
-      <div class="papers" id="paperChips"></div>
-      <div class="sec-title">부품 수</div>
+      <div class="compbar" id="compbar">
+        <span class="cb-hint" id="cbHint">부품을 끌어 옮기고, 탭하면 극성·회전 버튼이 나와요</span>
+        <div class="cb-acts" id="cbActs" hidden>
+          <span class="cb-name" id="cbName">LED 1</span>
+          <button type="button" class="cb-btn" id="cbFlip"><svg aria-hidden="true"><use href="#i-flip"/></svg>극성 반전</button>
+          <button type="button" class="cb-btn" id="cbRot"><svg aria-hidden="true"><use href="#i-rot"/></svg>90° 회전</button>
+          <button type="button" class="cb-btn" id="cbSw"><svg aria-hidden="true"><use href="#i-switch"/></svg><span id="cbSwTx">스위치 끄기</span></button>
+          <button type="button" class="cb-x" id="cbClose" aria-label="선택 해제"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+        </div>
+      </div>
+
+      <div class="board-shell" id="boardShell">
+        <div class="board" id="board">
+          <canvas id="cv"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel" id="panel">
       <div class="counts">
-        <div class="count-card led-card">
-          <svg class="cc-ico" aria-hidden="true"><use href="#i-bulb"/></svg><span class="cc-label">전구</span>
-          <button type="button" class="rbtn" data-count="led" data-d="-1" aria-label="전구 줄이기">−</button>
-          <span class="cc-num" id="ledNum">1</span>
-          <button type="button" class="rbtn" data-count="led" data-d="1" aria-label="전구 늘리기">+</button>
+        <div class="stepper">
+          <span class="st-name"><svg aria-hidden="true"><use href="#i-bulb"/></svg>전구</span>
+          <button type="button" class="st-btn" data-kind="led" data-d="-1" aria-label="전구 줄이기">−</button>
+          <span class="st-num" id="numLed">1</span>
+          <button type="button" class="st-btn" data-kind="led" data-d="1" aria-label="전구 늘리기">+</button>
         </div>
-        <div class="count-card sw-card">
-          <svg class="cc-ico" aria-hidden="true"><use href="#i-switch"/></svg><span class="cc-label">스위치</span>
-          <button type="button" class="rbtn" data-count="sw" data-d="-1" aria-label="스위치 줄이기">−</button>
-          <span class="cc-num" id="swNum">1</span>
-          <button type="button" class="rbtn" data-count="sw" data-d="1" aria-label="스위치 늘리기">+</button>
+        <div class="stepper">
+          <span class="st-name"><svg aria-hidden="true"><use href="#i-switch"/></svg>스위치</span>
+          <button type="button" class="st-btn" data-kind="sw" data-d="-1" aria-label="스위치 줄이기">−</button>
+          <span class="st-num" id="numSw">1</span>
+          <button type="button" class="st-btn" data-kind="sw" data-d="1" aria-label="스위치 늘리기">+</button>
+        </div>
+        <div class="stepper">
+          <span class="st-name"><svg aria-hidden="true"><use href="#i-cell"/></svg>전지</span>
+          <button type="button" class="st-btn" data-kind="bat" data-d="-1" aria-label="동전전지 줄이기">−</button>
+          <span class="st-num" id="numBat">1</span>
+          <button type="button" class="st-btn" data-kind="bat" data-d="1" aria-label="동전전지 늘리기">+</button>
         </div>
       </div>
-      <div class="sec-title">준비물</div>
-      <ul class="checklist">
-        <li>검정 도화지 1장</li>
-        <li>구리테이프</li>
-        <li>동전 전지 CR2032 1개</li>
-        <li>LED 꼬마전구 1~2개</li>
-        <li>스위치 1~2개</li>
-        <li>펜 · 가위</li>
-      </ul>
-    </section>
 
-    <section class="step-sec" data-step="2">
-      <p class="hint">표지(1면)에서 <b>전구와 스위치가 나올 자리</b>를 손가락으로 끌어 옮겨 보세요. 접힌 표지 너머 3면(회로면)의 같은 자리에 비쳐요.</p>
-      <div class="viewctl" id="vc2"></div>
-    </section>
-
-    <section class="step-sec" data-step="3">
-      <p class="hint">표지(1면)에 <b>자유롭게 그림을 그려</b> 구멍 자리를 가려 보세요.</p>
-      <div class="row tools">
-        <button type="button" class="tbtn on" id="drawToggle">그리기 ON</button>
-        <button type="button" class="tbtn" id="eraserBtn">지우개</button>
-        <button type="button" class="tbtn" id="undoCover">되돌리기</button>
-        <button type="button" class="tbtn" id="clearCover">지우기</button>
+      <div class="tools">
+        <button type="button" class="tool t-wire" id="wireToggle" aria-pressed="false"><svg aria-hidden="true"><use href="#i-pen"/></svg><span>전선 그리기</span></button>
+        <button type="button" class="tool" id="undoBtn"><svg aria-hidden="true"><use href="#i-undo"/></svg><span>되돌리기</span></button>
+        <button type="button" class="tool" id="clearWiresBtn"><svg aria-hidden="true"><use href="#i-eraser"/></svg><span>전선 지우기</span></button>
+        <button type="button" class="tool" id="resetBtn"><svg aria-hidden="true"><use href="#i-reset"/></svg><span>초기화</span></button>
       </div>
-      <div class="pens" id="penChips"></div>
-      <div class="viewctl" id="vc3"></div>
-    </section>
 
-    <section class="step-sec" data-step="4">
-      <p class="hint">3면(회로도 그리고 붙이는 면)에 부품을 놓고, <b>전선</b>을 그려 구리테이프처럼 이어 보세요. 부품은 끌어서 옮기고, 스위치는 점검 후 눌러서 켜고 꺼요.</p>
-      <div class="row compbtns" id="compBtns"></div>
-      <div class="row tools">
-        <button type="button" class="tbtn on" id="wireToggle">전선 ON</button>
-        <button type="button" class="tbtn" id="revBtn">극성 반전</button>
-        <button type="button" class="tbtn" id="rotBtn">90° 회전</button>
-        <button type="button" class="tbtn" id="undoWire">되돌리기</button>
-        <button type="button" class="tbtn" id="resetCircuit">초기화</button>
+      <div class="examples">
+        <span class="ex-label">예시</span>
+        <button type="button" class="chip" data-tpl="basic">기본</button>
+        <button type="button" class="chip" data-tpl="series">직렬</button>
+        <button type="button" class="chip" data-tpl="parallel">병렬</button>
       </div>
-      <button type="button" class="tbtn wide" id="tplBtn">도안 예시 불러오기</button>
-      <div class="tpls" id="tplList" hidden></div>
-      <button type="button" class="check-btn" id="checkBtn">⚡ 회로 점검하기</button>
-      <div class="viewctl" id="vc4"></div>
-    </section>
 
-    <section class="step-sec" data-step="5">
-      <label class="lbl" for="letterInput">5면에 쓸 편지</label>
-      <textarea id="letterInput" rows="2" placeholder="예) 토끼야, 함께해서 고마워!"></textarea>
-      <div class="row tools">
-        <button type="button" class="tbtn" id="doodleToggle">낙서 ON</button>
-        <button type="button" class="tbtn" id="clearDoodle">낙서 지우기</button>
-      </div>
-      <div class="viewctl dual" id="vc5"></div>
-      <div class="row endrow">
-        <button type="button" class="check-btn" id="foldDoneBtn">모두 접기 완료!</button>
-        <button type="button" class="tbtn wide" id="exportBtn"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> 도안 이미지 저장 (PNG)</button>
-      </div>
-    </section>
-
-  </div>
-</section>
-
-<nav class="wizard" id="wizard">
-  <button type="button" class="wbtn" id="prevBtn">← 이전 단계</button>
-  <div class="wstep">
-    <span id="stepLabel">1 / 5 단계</span>
-    <div class="wdots" id="wdots"></div>
-  </div>
-  <button type="button" class="wbtn primary" id="nextBtn">다음 단계 →</button>
-</nav>
-
-<div class="modal-back" id="modal" hidden>
-  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="modal-ic"><svg aria-hidden="true"><use href="#i-check"/></svg></div>
-    <h2 id="modalTitle">모두 접기 완료! 🎉</h2>
-    <p class="modal-sub">성공했으니 이제 실제로 만들어 보자!</p>
-    <div class="hint-box">
-      <strong>💡 힌트</strong>
-      <p>지금까지 시뮬레이션에서 설계한 <b>도안 · 구멍 위치 · 회로도 · 편지 내용</b>을 참고해서 멋진 3단 회로 카드를 완성해 보세요!</p>
-      <p class="summary" id="modalSummary"></p>
-      <ul class="tips">
-        <li>구리테이프는 접는 선(경계)을 넘기지 않게 붙여요. 접으면 끊어질 수 있어요.</li>
-        <li>전선은 끊기지 않게 이어 붙이고, 겹치는 곳은 셀로판테이프로 절연해요.</li>
-        <li>LED 다리 <b>긴 쪽이 (+)</b>, 짧은 쪽이 (−)예요.</li>
-        <li>전지는 3V 동전전지(CR2032) 한 개를 써요.</li>
-      </ul>
-    </div>
-    <button type="button" class="modal-ok" id="modalOk">확인 (완성!)</button>
-  </div>
+      <button type="button" class="check-btn" id="checkBtn" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bolt"/></svg><span id="checkBtnTx">불 점검</span></button>
+    </aside>
+  </main>
 </div>
 
-<script src="circuit.js?v=20261229-1"></script>
-<script src="render.js?v=20261229-1"></script>
-<script src="app.js?v=20261229-1"></script>
+<script src="circuit.js?v=20261229-simple1"></script>
+<script src="app.js?v=20261229-simple1"></script>
 </body>
 </html>

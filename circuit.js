@@ -1,28 +1,35 @@
 /*
- * 종이회로 도안 — 회로 해석기
- * 구리테이프(전선)와 부품을 전기적 노드(합선 없는 도체 덩어리)로 합치고,
- * 전지(+) → LED들 → 전지(−) 로 가는 유효한 경로를 찾아 LED 점등 · 직렬/병렬 · 합선을 판정한다.
+ * Math Arte 종이회로 설계도 — 회로 해석기
+ * 구리테이프(전선)와 부품 단자를 전기적 노드로 합치고,
+ * 전지(− → +)와 LED(+ → −)를 따라 닫히는 고리를 찾아
+ * LED 점등 · 직렬/병렬 · 합선 · 극성 반대 · 열린 스위치를 판정한다.
  */
 (function (root) {
   'use strict';
 
-  var LW = 1000;           // 3면(회로면) 논리 가로 길이
-  var LH = 1280;           // 3면(회로면) 논리 세로 길이
-  var TERM_TOL = 95;       // 전선 끝 ↔ 부품 단자 연결 반경
-  var WIRE_TOL = 44;       // 전선 ↔ 전선 접촉 반경
-  var LED_TX = 117;        // LED 중심 → 단자 거리
-  var SW_TX = 100;         // 스위치 중심 → 단자 거리
-  var BAT_TX = 100;        // 전지 중심 → 단자 거리
+  var LW = 1000, LH = 1280;
+  var TERM_TOL = 72;       // 전선 끝 ↔ 부품 단자 연결 반경 (논리 px)
+  var WIRE_TOL = 38;       // 전선 ↔ 전선 접촉 반경
+  var SNAP_TERM = 112;     // 그리기 중 단자에 달라붙는 반경
+  var LED_TX = 106, SW_TX = 92, BAT_TX = 96, LED_R = 80, SW_POST = 46, BAT_HW = 50;
+  var MIN = { led: 1, sw: 0, bat: 1 };
+  var MAX = { led: 4, sw: 3, bat: 2 };
+
+  var TOPO_NAME = {
+    single: '단일 전구 회로',
+    series: '직렬 회로',
+    parallel: '병렬 회로',
+    mixed: '혼합 회로'
+  };
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
   function compIds(state) {
-    var leds = [], sws = [];
-    if (state.ledCount >= 1) leds.push('led1');
-    if (state.ledCount >= 2) leds.push('led2');
-    if (state.swCount >= 1) sws.push('sw1');
-    if (state.swCount >= 2) sws.push('sw2');
-    return { leds: leds, sws: sws };
+    var leds = [], sws = [], bats = [], i;
+    for (i = 1; i <= state.ledCount && i <= MAX.led; i++) leds.push('led' + i);
+    for (i = 1; i <= state.swCount && i <= MAX.sw; i++) sws.push('sw' + i);
+    for (i = 1; i <= state.batCount && i <= MAX.bat; i++) bats.push('bat' + i);
+    return { leds: leds, sws: sws, bats: bats };
   }
 
   function angleOf(c, withRev) {
@@ -45,10 +52,12 @@
       T[id + 'a'] = { x: cx - dx * SW_TX, y: cy - dy * SW_TX, comp: id, sign: '' };
       T[id + 'b'] = { x: cx + dx * SW_TX, y: cy + dy * SW_TX, comp: id, sign: '' };
     }
-    c = state.comps.battery; a = angleOf(c, true);
-    cx = c.x * LW; cy = c.y * LH; dx = Math.cos(a); dy = Math.sin(a);
-    T.batm = { x: cx - dx * BAT_TX, y: cy - dy * BAT_TX, comp: 'battery', sign: '−' };
-    T.batp = { x: cx + dx * BAT_TX, y: cy + dy * BAT_TX, comp: 'battery', sign: '+' };
+    for (i = 0; i < ids.bats.length; i++) {
+      id = ids.bats[i]; c = state.comps[id]; a = angleOf(c, true);
+      cx = c.x * LW; cy = c.y * LH; dx = Math.cos(a); dy = Math.sin(a);
+      T[id + 'm'] = { x: cx - dx * BAT_TX, y: cy - dy * BAT_TX, comp: id, sign: '−' };
+      T[id + 'p'] = { x: cx + dx * BAT_TX, y: cy + dy * BAT_TX, comp: id, sign: '+' };
+    }
     return T;
   }
 
@@ -141,44 +150,6 @@
     return { uf: uf, T: T };
   }
 
-  // S→T 로 가는 단순 경로 모두 (Edge = {id, u, v}). 노드와 엣지를 다시 지나지 않는다.
-  function simplePaths(edges, S, T, limit) {
-    var adj = new Map();
-    var i;
-    for (i = 0; i < edges.length; i++) {
-      var e = edges[i];
-      if (e.u === e.v) continue;
-      if (!adj.has(e.u)) adj.set(e.u, []);
-      adj.get(e.u).push(e);
-    }
-    var res = [];
-    var max = limit || 400;
-    var nodes = new Set([S]);
-    var used = new Set();
-    var path = [];
-    if (S === T) return res;
-    (function dfs(node) {
-      if (res.length >= max) return;
-      if (node === T) { res.push(path.slice()); return; }
-      var list = adj.get(node);
-      if (!list) return;
-      for (var k = 0; k < list.length; k++) {
-        var ed = list[k];
-        if (used.has(ed) || nodes.has(ed.v)) continue;
-        used.add(ed); nodes.add(ed.v); path.push(ed);
-        dfs(ed.v);
-        path.pop(); nodes.delete(ed.v); used.delete(ed);
-      }
-    })(S);
-    return res;
-  }
-
-  function edgeList(state, uf, leds) {
-    return leds.map(function (id) {
-      return { id: id, u: uf.find('T:' + id + 'p'), v: uf.find('T:' + id + 'm') };
-    });
-  }
-
   function swStatesOf(state, sws) {
     var out = {};
     var src = state.simSwitch || {};
@@ -190,7 +161,6 @@
   function routeWires(state, swStates, T, fromTid, toTid) {
     var wires = state.wires || [];
     var n = wires.length;
-    var from = T[fromTid], to = T[toTid];
     var ids = compIds(state);
     var i, j, k;
     function attachedWires(tid) {
@@ -274,324 +244,457 @@
     return poly;
   }
 
-  var TOPO_NAME = {
-    single: '단일 LED 회로',
-    series: '직렬 회로',
-    parallel: '병렬 회로',
-    mixed: '혼합 회로'
-  };
+  function uniq(arr) {
+    var seen = {}, out = [];
+    arr.forEach(function (v) { if (!seen[v]) { seen[v] = true; out.push(v); } });
+    return out;
+  }
 
-  function validate(state) {
+  /* --------------------------- 그래프 고리 탐색 ---------------------------
+   * 노드 = 전선·단자·닫힌 스위치를 합친 전기적 덩어리(UF).
+   * LED는 + → − 방향으로만, 전지는 − → + (기전력 방향)이면 +1, 거꾸로면 −1.
+   * 전지 하나를 −→+ 로 지나 시작해 다시 그 전지의 − 로 돌아오는 단순 경로를 모두 찾는다.
+   *  · 경로의 전지 합 > 0 이고 LED를 하나 이상 지나면 → 켜지는 고리(lit loop)
+   *  · 전지 합 > 0 인데 LED가 없으면 → 합선(short loop)
+   */
+  function collectEdges(state, uf, flip) {
     var ids = compIds(state);
-    var leds = ids.leds, sws = ids.sws;
-    var i, k;
-    var res = {
-      short: false, shortRoute: null, shortWires: [],
-      topology: null, topologyName: '',
-      paths: [], routes: [], energizedWires: [], lit: {}, issues: {},
-      allLit: false, someLit: false, messages: [], summary: '', openSwitches: []
-    };
-    leds.forEach(function (id) { res.lit[id] = false; });
+    var f = function (x) { return uf.find(x); };
+    var leds = ids.leds.map(function (id) {
+      var p = 'T:' + id + 'p', m = 'T:' + id + 'm';
+      if (flip && flip[id]) { var t = p; p = m; m = t; }
+      return { kind: 'led', id: id, u: f(p), v: f(m) };
+    });
+    var bats = ids.bats.map(function (id) {
+      return { kind: 'bat', id: id, pos: f('T:' + id + 'p'), neg: f('T:' + id + 'm') };
+    });
+    return { leds: leds, bats: bats, ids: ids };
+  }
 
-    var swStates = swStatesOf(state, sws);
-    res.openSwitches = sws.filter(function (s) { return !swStates[s]; });
+  function findLoops(state, uf, flip) {
+    var g = collectEdges(state, uf, flip);
+    var leds = g.leds, bats = g.bats;
+    var loops = [], shortLoops = [];
+    var bi;
 
-    var real = buildUF(state, swStates);
-    var f = real.uf.find.bind(real.uf);
-    var T = real.T;
-    var S = f('T:batp'), E = f('T:batm');
-    var short = S === E;
-    res.short = short;
+    function search(b) {
+      if (b.pos === b.neg) {
+        shortLoops.push({ bat: b.id, steps: [], nodes: [b.pos], leds: [], weight: 1 });
+        return;
+      }
+      var visited = {}, usedLed = {};
+      var steps = [], ledIn = [], nodes = [b.pos];
+      visited[b.pos] = true;
 
-    var wireNets = new Set();
-    for (i = 0; i < (state.wires || []).length; i++) wireNets.add(f('W:' + i));
-    function attached(tid) { return wireNets.has(f('T:' + tid)); }
-
-    var ledEdges = edgeList(state, real.uf, leds);
-    var paths = short ? [] : simplePaths(ledEdges, S, E);
-    res.paths = paths.map(function (p) { return p.map(function (e) { return e.id; }); });
-    paths.forEach(function (p) { p.forEach(function (e) { res.lit[e.id] = true; }); });
-
-    // 전류 경로 그리기 + 점등된 전선 모으기
-    var tripWires = new Set();
-    if (short) {
-      var sr = polyBetween(state, swStates, T, 'batp', 'batm', tripWires);
-      res.shortRoute = sr;
-    } else {
-      paths.forEach(function (p) {
-        var poly = [];
-        var curTid = 'batp';
-        function push(arr) {
-          if (!arr) return;
-          for (var q = 0; q < arr.length; q++) {
-            var last = poly[poly.length - 1];
-            if (!last || dist(last, arr[q]) > 0.5) poly.push({ x: arr[q].x, y: arr[q].y });
+      function dfs(node, w) {
+        if (loops.length + shortLoops.length > 400) return;
+        if (node === b.neg) {
+          if (w > 0) {
+            if (ledIn.length) loops.push({ bat: b.id, steps: steps.slice(), nodes: nodes.slice(), leds: ledIn.slice(), weight: w });
+            else shortLoops.push({ bat: b.id, steps: steps.slice(), nodes: nodes.slice(), leds: [], weight: w });
+          }
+          return;
+        }
+        var i, e, b2;
+        for (i = 0; i < leds.length; i++) {
+          e = leds[i];
+          if (e.u === e.v || usedLed[e.id]) continue;
+          if (e.u !== node || visited[e.v]) continue;
+          usedLed[e.id] = true; visited[e.v] = true; ledIn.push(e.id);
+          steps.push({ kind: 'led', id: e.id, dir: 1 }); nodes.push(e.v);
+          dfs(e.v, w);
+          nodes.pop(); steps.pop(); ledIn.pop(); visited[e.v] = false; usedLed[e.id] = false;
+        }
+        for (i = 0; i < bats.length; i++) {
+          b2 = bats[i];
+          if (b2.id === b.id || b2.pos === b2.neg) continue;
+          if (b2.neg === node && !visited[b2.pos]) {
+            visited[b2.pos] = true; steps.push({ kind: 'bat', id: b2.id, dir: 1 }); nodes.push(b2.pos);
+            dfs(b2.pos, w + 1);
+            nodes.pop(); steps.pop(); visited[b2.pos] = false;
+          } else if (b2.pos === node && !visited[b2.neg]) {
+            visited[b2.neg] = true; steps.push({ kind: 'bat', id: b2.id, dir: -1 }); nodes.push(b2.neg);
+            dfs(b2.neg, w - 1);
+            nodes.pop(); steps.pop(); visited[b2.neg] = false;
           }
         }
-        p.forEach(function (e) {
-          push(polyBetween(state, swStates, T, curTid, e.id + 'p', tripWires));
-          // LED 몸통을 지나 − 단자로
-          var c = state.comps[e.id];
-          push([T[e.id + 'p'], { x: c.x * LW, y: c.y * LH }, T[e.id + 'm']]);
-          curTid = e.id + 'm';
-        });
-        push(polyBetween(state, swStates, T, curTid, 'batm', tripWires));
-        res.routes.push({ leds: p.map(function (e) { return e.id; }), pts: poly });
-      });
-    }
-    res.energizedWires = Array.from(tripWires);
-    res.shortWires = short ? res.energizedWires.slice() : [];
-    res.litIds = leds.filter(function (id) { return res.lit[id]; });
-
-    // ---- 설계 의도(모든 스위치를 닫았을 때의 그래프)로 고장 원인과 회로 형태 판단 ----
-    var allClosed = {};
-    sws.forEach(function (s) { allClosed[s] = true; });
-    var rel = buildUF(state, allClosed);
-    var r = rel.uf.find.bind(rel.uf);
-    var Sr = r('T:batp'), Er = r('T:batm');
-    var relEdges = edgeList(state, rel.uf, leds);
-    var relPaths = Sr === Er ? [] : simplePaths(relEdges, Sr, Er);
-
-    // 회로 형태: 방향을 무시하고(전지 +/− 쪽에서 LED가 어느 쪽에 있어도) 경로 구조로 판단
-    (function topology() {
-      if (Sr === Er) return;
-      var bi = [];
-      relEdges.forEach(function (e) {
-        bi.push({ id: e.id, u: e.u, v: e.v });
-        bi.push({ id: e.id, u: e.v, v: e.u });
-      });
-      var bp = simplePaths(bi, Sr, Er, 300);
-      var involved = new Set();
-      bp.forEach(function (p) { p.forEach(function (e) { involved.add(e.id); }); });
-      if (!involved.size) return;
-      var inv = Array.from(involved);
-      if (leds.length === 1 || inv.length === 1) { res.topology = 'single'; return; }
-      var hasSeries = bp.some(function (p) {
-        var s = new Set(); p.forEach(function (e) { s.add(e.id); });
-        return s.size >= 2;
-      });
-      var parallel = false;
-      for (var a = 0; a < inv.length && !parallel; a++) {
-        for (var b = a + 1; b < inv.length; b++) {
-          var both = bp.some(function (p) {
-            var hasA = false, hasB = false;
-            p.forEach(function (e) { if (e.id === inv[a]) hasA = true; if (e.id === inv[b]) hasB = true; });
-            return hasA && hasB;
-          });
-          if (!both) { parallel = true; break; }
-        }
       }
-      if (hasSeries && parallel) res.topology = 'mixed';
-      else if (parallel) res.topology = 'parallel';
-      else if (hasSeries) res.topology = 'series';
-      else res.topology = 'single';
-    })();
-    res.topologyName = TOPO_NAME[res.topology] || '';
+      dfs(b.pos, 1);
+    }
+
+    for (bi = 0; bi < bats.length; bi++) search(bats[bi]);
+    return { loops: loops, shortLoops: shortLoops, short: shortLoops.length > 0 };
+  }
+
+  function solve(state, swStates, flip) {
+    var real = buildUF(state, swStates);
+    var l = findLoops(state, real.uf, flip);
+    var ids = compIds(state);
+    var lit = {};
+    ids.leds.forEach(function (id) { lit[id] = false; });
+    if (!l.short) {
+      l.loops.forEach(function (lp) { lp.leds.forEach(function (id) { lit[id] = true; }); });
+    }
+    return { real: real, loops: l.loops, shortLoops: l.shortLoops, short: l.short, lit: lit };
+  }
+
+  // 고리 하나를 따라 그릴 수 있는 폴리라인 (전선 → 부품 → 전선 …)
+  function buildRoute(state, swStates, T, lp) {
+    var trip = new Set();
+    var poly = [];
+    function push(arr) {
+      if (!arr) return;
+      for (var q = 0; q < arr.length; q++) {
+        var last = poly[poly.length - 1];
+        if (!last || dist(last, arr[q]) > 0.5) poly.push({ x: arr[q].x, y: arr[q].y });
+      }
+    }
+    var curTid = lp.bat + 'p';
+    push([T[curTid]]);
+    for (var s = 0; s < lp.steps.length; s++) {
+      var st = lp.steps[s], inTid, outTid;
+      if (st.kind === 'led') { inTid = st.id + 'p'; outTid = st.id + 'm'; }
+      else if (st.dir === 1) { inTid = st.id + 'm'; outTid = st.id + 'p'; }
+      else { inTid = st.id + 'p'; outTid = st.id + 'm'; }
+      if (!T[inTid] || !T[outTid]) return null;
+      push(polyBetween(state, swStates, T, curTid, inTid, trip));
+      var c = state.comps[st.id];
+      push([T[inTid], { x: c.x * LW, y: c.y * LH }, T[outTid]]);
+      curTid = outTid;
+    }
+    push(polyBetween(state, swStates, T, curTid, lp.bat + 'm', trip));
+    return { pts: poly, wires: Array.from(trip) };
+  }
+
+  /* --------------------------- 회로 형태(직렬·병렬) --------------------------- */
+  // 모든 스위치를 닫았다고 보고, 방향을 무시한 그래프에서 전지를 포함한 고리들을 찾아 LED 묶음으로 판단
+  function topologyOf(state) {
+    var ids = compIds(state);
+    var allClosed = {};
+    ids.sws.forEach(function (s) { allClosed[s] = true; });
+    var real = buildUF(state, allClosed);
+    var f = function (x) { return real.uf.find(x); };
+    var edges = [];
+    ids.leds.forEach(function (id) {
+      var u = f('T:' + id + 'p'), v = f('T:' + id + 'm');
+      if (u !== v) edges.push({ kind: 'led', id: id, u: u, v: v });
+    });
+    ids.bats.forEach(function (id) {
+      var u = f('T:' + id + 'p'), v = f('T:' + id + 'm');
+      if (u !== v) edges.push({ kind: 'bat', id: id, u: u, v: v });
+    });
+    var cycles = [];
+    edges.filter(function (e) { return e.kind === 'bat'; }).forEach(function (be) {
+      var visited = {};
+      visited[be.u] = true;
+      var ledSet = {};
+      (function dfs(node) {
+        if (cycles.length > 120) return;
+        if (node === be.v) {
+          var arr = Object.keys(ledSet);
+          if (arr.length) cycles.push(arr);
+          return;
+        }
+        for (var i = 0; i < edges.length; i++) {
+          var e = edges[i];
+          if (e === be) continue;
+          var other = e.u === node ? e.v : (e.v === node ? e.u : null);
+          if (other === null || other === node || visited[other]) continue;
+          visited[other] = true;
+          var had = e.kind === 'led' && ledSet[e.id];
+          if (e.kind === 'led') ledSet[e.id] = true;
+          dfs(other);
+          if (e.kind === 'led' && !had) delete ledSet[e.id];
+          visited[other] = false;
+        }
+      })(be.u);
+    });
+    if (!cycles.length) return null;
+    var involved = {};
+    cycles.forEach(function (c) { c.forEach(function (id) { involved[id] = true; }); });
+    var inv = Object.keys(involved);
+    if (!inv.length) return null;
+    if (ids.leds.length === 1 || inv.length === 1) return 'single';
+    var hasSeries = cycles.some(function (c) { return c.length >= 2; });
+    var parallel = false;
+    for (var a = 0; a < inv.length && !parallel; a++) {
+      for (var b = a + 1; b < inv.length; b++) {
+        var together = cycles.some(function (c) { return c.indexOf(inv[a]) >= 0 && c.indexOf(inv[b]) >= 0; });
+        if (!together) { parallel = true; break; }
+      }
+    }
+    if (hasSeries && parallel) return 'mixed';
+    if (parallel) return 'parallel';
+    if (hasSeries) return 'series';
+    return 'single';
+  }
+
+  function successHeadline(topology, n) {
+    var cnt = n > 1 ? '전구 ' + n + '개 모두 켜졌어요!' : '전구가 켜졌어요!';
+    if (topology === 'parallel') return '병렬 회로 · ' + cnt;
+    if (topology === 'series') return '직렬 회로 · ' + cnt;
+    if (topology === 'mixed') return '혼합 회로 · ' + cnt;
+    return '단일 전구 회로 · ' + cnt;
+  }
+
+  function summaryOf(t) {
+    if (t === 'series') return '전류가 전구들을 차례로 지나 전지(−)로 돌아가요.';
+    if (t === 'parallel') return '전류가 갈래로 나뉘어 전구를 하나씩 지나요 — 한쪽이 끊겨도 다른 쪽은 켜져요.';
+    if (t === 'mixed') return '직렬과 병렬이 섞여 있어요 — 전류가 갈라졌다 다시 합쳐져요.';
+    return '전지(+)에서 나온 전류가 전구를 지나 전지(−)로 돌아가요.';
+  }
+
+  /* ------------------------------- 점검 ------------------------------- */
+  function validate(state) {
+    var ids = compIds(state);
+    var leds = ids.leds, sws = ids.sws, bats = ids.bats;
+    var swStates = swStatesOf(state, sws);
+    var base = solve(state, swStates, null);
+    var wires = state.wires || [];
+    var T = base.real.T;
+    var f = function (x) { return base.real.uf.find(x); };
+
+    var res = {
+      short: base.short, lit: base.lit,
+      litIds: leds.filter(function (id) { return base.lit[id]; }),
+      openSwitches: sws.filter(function (s) { return !swStates[s]; }),
+      issues: {}, routes: [], shortRoutes: [], energizedWires: [], shortWires: [],
+      topology: null, topologyName: '', allLit: false, someLit: false,
+      headline: '', lines: [], kind: 'warn', summary: ''
+    };
+
+    var wi;
+    var wireNet = [];
+    var wireNets = {};
+    for (wi = 0; wi < wires.length; wi++) { wireNet.push(f('W:' + wi)); wireNets[wireNet[wi]] = true; }
+    function attached(tid) { return !!wireNets[f('T:' + tid)]; }
+
+    // ---- 전류 경로 · 점등 전선 ----
+    if (!base.short) {
+      base.loops.forEach(function (lp) {
+        var r = buildRoute(state, swStates, T, lp);
+        if (!r) return;
+        res.routes.push({ leds: lp.leds, pts: r.pts });
+        r.wires.forEach(function (k) { res.energizedWires.push(k); });
+      });
+      res.energizedWires = uniq(res.energizedWires);
+    } else {
+      var sn = {};
+      base.shortLoops.forEach(function (lp) {
+        lp.nodes.forEach(function (n) { sn[n] = true; });
+        if (lp.steps.length) {
+          var rs = buildRoute(state, swStates, T, lp);
+          if (rs && rs.pts.length > 1) res.shortRoutes.push({ pts: rs.pts });
+        }
+      });
+      for (wi = 0; wi < wires.length; wi++) { if (sn[wireNet[wi]]) res.shortWires.push(wi); }
+    }
 
     // ---- LED 별 진단 ----
-    var swNum = function (s) { return s === 'sw1' ? 1 : 2; };
-    var ledNum = function (id) { return id === 'led1' ? 1 : 2; };
-    var josa = function (n, kind) { // 1(일)은 받침 있음, 2(이)는 받침 없음
-      if (kind === 'obj') return n === 1 ? '을' : '를';     // 을/를
-      if (kind === 'subj') return n === 1 ? '이' : '가';    // 이/가
-      return '';
-    };
+    function num(id) { return parseInt(String(id).replace(/\D/g, ''), 10) || 1; }
+    function josa(n, kind) {
+      var odd = (n % 2) === 1;
+      if (kind === 'subj') return odd ? '이' : '가';
+      return odd ? '을' : '를';
+    }
+    function flipOf(id) { var o = {}; o[id] = true; return o; }
+
     leds.forEach(function (id) {
-      if (res.lit[id] || short) return;
-      var e = ledEdges.filter(function (x) { return x.id === id; })[0];
-      var n = ledNum(id);
+      if (base.short || base.lit[id]) return;
+      var n = num(id);
       var issue = null;
+
       // 1) LED 양 끝이 같은 전선에 붙음 (LED가 건너뛰어짐)
-      if (e.u === e.v) {
-        issue = { kind: 'shorted', text: 'LED ' + n + '의 + 와 − 가 같은 전선에 닿아 있어요 — 전선이 LED ' + n + josa(n, 'obj') + ' 건너뛰지 않게 다시 이어 보세요.' };
+      if (f('T:' + id + 'p') === f('T:' + id + 'm')) {
+        issue = {
+          kind: 'shorted',
+          title: 'LED ' + n + '의 + 와 − 가 같은 전선에 닿아 있어요',
+          hint: '전선이 LED ' + n + josa(n, 'obj') + ' 건너뛰지 않게 다시 이어 보세요'
+        };
       }
       // 2) 극성 반대
-      if (!issue && Sr !== Er) {
-        var revEdges = relEdges.map(function (x) {
-          return x.id === id ? { id: x.id, u: x.v, v: x.u } : x;
-        });
-        var rp = simplePaths(revEdges, Sr, Er);
-        if (rp.some(function (p) { return p.some(function (x) { return x.id === id; }); })) {
-          issue = { kind: 'reversed', text: 'LED ' + n + ' 극성이 반대로 연결됐어요 — LED ' + n + josa(n, 'obj') + ' 고르고 \'극성 반전\'을 눌러 보세요.' };
+      if (!issue) {
+        var altF = solve(state, swStates, flipOf(id));
+        if (!altF.short && altF.lit[id]) {
+          issue = {
+            kind: 'reversed',
+            title: 'LED ' + n + ' 극성이 반대로 연결됐어요',
+            hint: 'LED ' + n + josa(n, 'obj') + ' 고르고 \'극성 반전\'을 눌러 보세요'
+          };
         }
       }
       // 3) 열린 스위치
-      if (!issue && relPaths.some(function (p) { return p.some(function (x) { return x.id === id; }); })) {
-        var openList = sws.filter(function (s) { return !swStates[s]; });
-        var blamed = null;
-        for (k = 0; k < openList.length && !blamed; k++) {
-          var st = {};
-          sws.forEach(function (s) { st[s] = swStates[s] || s === openList[k]; });
-          var bu = buildUF(state, st).uf;
-          var ce = edgeList(state, bu, leds);
-          var cp = simplePaths(ce, bu.find('T:batp'), bu.find('T:batm'));
-          if (cp.some(function (p) { return p.some(function (x) { return x.id === id; }); })) blamed = openList[k];
+      if (!issue && res.openSwitches.length) {
+        var blamed = null, oi;
+        for (oi = 0; oi < res.openSwitches.length && !blamed; oi++) {
+          var st2 = {};
+          for (var k = 0; k < sws.length; k++) st2[sws[k]] = swStates[sws[k]] || sws[k] === res.openSwitches[oi];
+          var altS = solve(state, st2, null);
+          if (!altS.short && altS.lit[id]) blamed = res.openSwitches[oi];
         }
         if (blamed) {
-          var bn = swNum(blamed);
-          issue = { kind: 'switch-open', sw: blamed, text: '스위치 ' + bn + josa(bn, 'subj') + ' 열려 있어요 — 화면의 스위치 ' + bn + josa(bn, 'obj') + ' 눌러 켜 보세요.' };
-        } else if (openList.length) {
-          issue = { kind: 'switch-open', text: '스위치 ' + openList.map(swNum).join(', ') + josa(swNum(openList[0]), 'subj') + ' 열려 있어요 — 스위치를 눌러 켜 보세요.' };
+          var bn = num(blamed);
+          issue = {
+            kind: 'switch-open', sw: blamed,
+            title: '스위치 ' + bn + josa(bn, 'subj') + ' 열려 있어요',
+            hint: '스위치 ' + bn + josa(bn, 'obj') + ' 눌러 켜 보세요'
+          };
         } else {
-          issue = { kind: 'blocked', text: 'LED ' + n + '도 함께 꺼져 있어요 — 다른 LED의 연결이나 극성을 먼저 고쳐 보세요.' };
-        }
-      }
-      // 3-b) 다른 LED의 극성이 반대라서 함께 꺼진 경우
-      if (!issue && Sr !== Er) {
-        for (var q2 = 0; q2 < leds.length && !issue; q2++) {
-          var other = leds[q2];
-          if (other === id) continue;
-          var revOther = relEdges.map(function (x) {
-            return x.id === other ? { id: x.id, u: x.v, v: x.u } : x;
-          });
-          var op = simplePaths(revOther, Sr, Er);
-          if (op.some(function (p) { return p.some(function (x) { return x.id === id; }); })) {
-            var on = ledNum(other);
-            issue = { kind: 'blocked', text: 'LED ' + n + '도 함께 꺼져 있어요 — LED ' + on + josa(on, 'obj') + ' 먼저 확인해 보세요.' };
+          var stAll = {};
+          sws.forEach(function (s) { stAll[s] = true; });
+          var altA = solve(state, stAll, null);
+          if (!altA.short && altA.lit[id]) {
+            var nums = res.openSwitches.map(num);
+            issue = {
+              kind: 'switch-open',
+              title: '스위치 ' + nums.join(', ') + josa(nums[nums.length - 1], 'subj') + ' 열려 있어요',
+              hint: '스위치를 눌러 켜 보세요'
+            };
           }
         }
       }
-      // 4) 연결 안 됨
+      // 4) 다른 LED의 문제로 함께 꺼진 경우
+      if (!issue) {
+        for (var q2 = 0; q2 < leds.length && !issue; q2++) {
+          var other = leds[q2];
+          if (other === id) continue;
+          var altO = solve(state, swStates, flipOf(other));
+          if (!altO.short && altO.lit[id]) {
+            var on = num(other);
+            issue = {
+              kind: 'blocked',
+              title: 'LED ' + n + '도 함께 꺼져 있어요',
+              hint: 'LED ' + on + josa(on, 'obj') + ' 먼저 확인해 보세요'
+            };
+          }
+        }
+      }
+      // 5) 연결 안 됨
       if (!issue) {
         var pa = attached(id + 'p'), ma = attached(id + 'm');
         if (!pa && !ma) {
-          issue = { kind: 'unconnected', text: 'LED ' + n + ' 가지가 아직 안 연결됐어요 — LED ' + n + '의 + 와 − 끝에서 전지까지 전선을 이어 주세요.' };
+          issue = { kind: 'unconnected', title: 'LED ' + n + ' 가지가 아직 안 연결됐어요', hint: 'LED ' + n + '의 + 와 − 끝에서 전지까지 전선을 이어 주세요' };
         } else if (!pa) {
-          issue = { kind: 'unconnected', text: 'LED ' + n + '의 + 쪽에 전선이 아직 안 닿았어요 — + 표시 끝에서 전지(+) 쪽으로 전선을 이어 보세요.' };
+          issue = { kind: 'unconnected', title: 'LED ' + n + '의 + 쪽에 전선이 아직 안 닿았어요', hint: '+ 표시 끝에서 전지(+) 쪽으로 전선을 이어 보세요' };
         } else if (!ma) {
-          issue = { kind: 'unconnected', text: 'LED ' + n + '의 − 쪽에 전선이 아직 안 닿았어요 — − 표시 끝에서 전지(−) 쪽으로 전선을 이어 보세요.' };
+          issue = { kind: 'unconnected', title: 'LED ' + n + '의 − 쪽에 전선이 아직 안 닿았어요', hint: '− 표시 끝에서 전지(−) 쪽으로 전선을 이어 보세요' };
         } else {
-          issue = { kind: 'unconnected', text: 'LED ' + n + ' 가지가 아직 안 연결됐어요 — LED ' + n + '의 + 와 − 에서 전지(+)·(−)까지 전선이 이어져야 해요.' };
+          issue = { kind: 'unconnected', title: 'LED ' + n + ' 가지가 아직 안 연결됐어요', hint: 'LED ' + n + '의 + 와 − 에서 전지(+)·(−)까지 전선이 이어져야 해요' };
         }
       }
       res.issues[id] = issue;
     });
 
-    // ---- 메시지 ----
-    var litIds = leds.filter(function (id) { return res.lit[id]; });
-    res.allLit = !short && leds.length > 0 && litIds.length === leds.length;
-    res.someLit = !short && litIds.length > 0 && litIds.length < leds.length;
-    var seenMsg = new Set();
-    function addMsg(kind, text) {
-      if (seenMsg.has(text)) return;
-      seenMsg.add(text);
-      res.messages.push({ kind: kind, text: text });
-    }
-
-    if (short) {
-      addMsg('err', '합선(단락) 위험! 전지(+)와 (−)가 전선만으로 바로 이어져 있어요. LED를 거치지 않고 전지 양쪽이 만나면 전지가 뜨거워질 수 있어요.');
-    } else {
-      if (!(state.wires || []).length) {
-        addMsg('warn', '아직 전선이 없어요 — 부품을 놓고 구리테이프(전선)로 이어 보세요.');
-      }
-      leds.forEach(function (id) {
-        if (res.issues[id]) addMsg('err', res.issues[id].text);
+    // ---- 전지 연결 힌트 ----
+    var batHints = [];
+    if (!base.short) {
+      bats.forEach(function (b) {
+        var label = bats.length > 1 ? '전지 ' + num(b) : '전지';
+        if (!attached(b + 'p')) batHints.push(label + '의 + 끝에 전선이 아직 안 닿았어요 — + 표시 끝에서 전선을 이어 보세요');
+        if (!attached(b + 'm')) batHints.push(label + '의 − 끝에 전선이 아직 안 닿았어요 — − 표시 끝에서 전선을 이어 보세요');
       });
-      if (!litIds.length && (state.wires || []).length) {
-        if (!attached('batp')) addMsg('warn', '전지(+)에 전선이 아직 안 닿았어요 — 전지의 + 끝에서 전선을 이어 보세요.');
-        if (!attached('batm')) addMsg('warn', '전지(−)에 전선이 아직 안 닿았어요 — 전지의 − 끝에서 전선을 이어 보세요.');
-      }
     }
 
-    if (res.allLit) {
-      if (res.topology === 'single') res.summary = '전지(+)에서 나온 전류가 LED 하나를 지나 전지(−)로 돌아가는 길이 만들어졌어요.';
-      else if (res.topology === 'series') res.summary = '전지(+)에서 나온 전류가 LED 두 개를 차례로 지나 전지(−)로 돌아가요. 같은 길 위에 직렬로 이어져 있어요.';
-      else if (res.topology === 'parallel') res.summary = '전류가 두 갈래 길로 나뉘어 LED를 하나씩 지나요. 한쪽 길이 끊겨도 다른 쪽 LED는 계속 켜져요.';
-      else if (res.topology === 'mixed') res.summary = '직렬과 병렬이 섞여 있어요 — 전류가 갈라졌다 다시 합쳐져요.';
-      else res.summary = '전지(+)에서 나온 전류가 전지(−)로 돌아가는 길이 만들어졌어요.';
+    // ---- 형태 · 요약 문구 ----
+    res.topology = topologyOf(state);
+    res.topologyName = TOPO_NAME[res.topology] || '';
+    res.allLit = !base.short && leds.length > 0 && res.litIds.length === leds.length;
+    res.someLit = !base.short && res.litIds.length > 0 && res.litIds.length < leds.length;
+
+    var ISSUE_RANK = { reversed: 0, shorted: 0, 'switch-open': 1, blocked: 2, unconnected: 3 };
+    var issueList = leds.map(function (id) { return res.issues[id]; }).filter(Boolean);
+    issueList.sort(function (a, b) { return (a.kind in ISSUE_RANK ? ISSUE_RANK[a.kind] : 9) - (b.kind in ISSUE_RANK ? ISSUE_RANK[b.kind] : 9); });
+    var litCount = res.litIds.length;
+
+    if (base.short) {
+      res.kind = 'err';
+      res.headline = '합선(단락) 위험!';
+      res.lines = ['전지(+)와 (−)가 LED 없이 전선만으로 바로 이어져 있어요.'];
+    } else if (res.allLit) {
+      res.kind = 'ok';
+      res.headline = successHeadline(res.topology, leds.length);
+      res.summary = summaryOf(res.topology);
+      res.lines = [res.summary];
+    } else if (res.someLit) {
+      res.kind = 'warn';
+      res.headline = '전구 ' + litCount + '개만 켜졌어요';
+      res.lines = issueList.slice(0, 2).map(function (it) { return it.title + ' — ' + it.hint; });
+    } else if (!wires.length) {
+      res.kind = 'warn';
+      res.headline = '아직 전선이 없어요';
+      res.lines = ['전선 그리기를 켜고 부품 단자에서 전선을 그어 보세요. 예시에서 기본 회로를 불러와도 좋아요.'];
+    } else if (issueList.length) {
+      res.kind = (issueList[0].kind === 'reversed' || issueList[0].kind === 'shorted' || issueList[0].kind === 'blocked') ? 'err' : 'warn';
+      res.headline = issueList[0].title;
+      var lines = [issueList[0].hint];
+      issueList.slice(1, 3).forEach(function (it) { lines.push(it.title + ' — ' + it.hint); });
+      res.lines = lines;
+    } else {
+      res.kind = 'warn';
+      res.headline = '아직 불이 켜지지 않았어요';
+      res.lines = batHints.slice(0, 2);
     }
     return res;
   }
 
-  /* ---------------- 도안 예시 (3면 회로면, 논리 좌표 1000×1280) ---------------- */
+  /* ---------------- 예시 회로 (논리 좌표 1000×1280) ---------------- */
   function P(x, y) { return { x: x, y: y }; }
   var TEMPLATES = [
     {
-      id: 'basic', label: '기본 (전구1·스위치1)', short: '기본',
-      ledCount: 1, swCount: 1,
+      id: 'basic', label: '기본', ledCount: 1, swCount: 1, batCount: 1,
       comps: {
-        led1: { x: 0.500, y: 0.234, rot: 0, rev: false },
-        sw1: { x: 0.500, y: 0.500, rot: 0 },
-        battery: { x: 0.500, y: 0.781, rot: 0, rev: false }
+        led1: { x: 0.5, y: 0.17, rot: 0, rev: false },
+        sw1: { x: 0.5, y: 0.54, rot: 0 },
+        bat1: { x: 0.5, y: 0.845, rot: 0, rev: false }
       },
       wires: [
-        [P(600, 1000), P(880, 1000), P(880, 300), P(617, 300)],
-        [P(383, 300), P(120, 300), P(120, 640), P(400, 640)],
-        [P(600, 640), P(600, 800), P(400, 800), P(400, 1000)]
+        [P(596, 1081), P(900, 1081), P(900, 218), P(606, 218)],
+        [P(394, 218), P(112, 218), P(112, 691), P(408, 691)],
+        [P(592, 691), P(592, 860), P(404, 860), P(404, 1081)]
       ]
     },
     {
-      id: 'series', label: '직렬 (전구2·스위치1)', short: '직렬',
-      ledCount: 2, swCount: 1,
+      id: 'series', label: '직렬', ledCount: 2, swCount: 1, batCount: 1,
       comps: {
-        led1: { x: 0.500, y: 0.164, rot: 0, rev: false },
-        led2: { x: 0.500, y: 0.4375, rot: 0, rev: false },
-        sw1: { x: 0.500, y: 0.648, rot: 0 },
-        battery: { x: 0.500, y: 0.883, rot: 0, rev: false }
+        led1: { x: 0.5, y: 0.133, rot: 0, rev: false },
+        led2: { x: 0.5, y: 0.367, rot: 0, rev: true },
+        sw1: { x: 0.5, y: 0.594, rot: 0 },
+        bat1: { x: 0.5, y: 0.836, rot: 0, rev: false }
       },
       wires: [
-        [P(600, 1130), P(925, 1130), P(925, 110), P(617, 110), P(617, 210)],
-        [P(383, 210), P(170, 210), P(170, 410), P(830, 410), P(830, 560), P(617, 560)],
-        [P(383, 560), P(110, 560), P(110, 830), P(400, 830)],
-        [P(600, 830), P(600, 980), P(400, 980), P(400, 1130)]
+        [P(596, 1070), P(912, 1070), P(912, 170), P(606, 170)],
+        [P(394, 170), P(394, 470)],
+        [P(606, 470), P(606, 760)],
+        [P(408, 760), P(408, 1070)]
       ]
     },
     {
-      id: 'parallel', label: '병렬 (전구2·스위치1)', short: '병렬',
-      ledCount: 2, swCount: 1,
+      id: 'parallel', label: '병렬', ledCount: 2, swCount: 2, batCount: 1,
       comps: {
-        led1: { x: 0.500, y: 0.234, rot: 0, rev: false },
-        led2: { x: 0.500, y: 0.469, rot: 0, rev: false },
-        sw1: { x: 0.700, y: 0.742, rot: 0 },
-        battery: { x: 0.500, y: 0.898, rot: 0, rev: false }
+        led1: { x: 0.28, y: 0.258, rot: 90, rev: false },
+        led2: { x: 0.72, y: 0.258, rot: 90, rev: false },
+        sw1: { x: 0.28, y: 0.578, rot: 90 },
+        sw2: { x: 0.72, y: 0.578, rot: 90 },
+        bat1: { x: 0.5, y: 0.844, rot: 0, rev: false }
       },
       wires: [
-        [P(600, 1150), P(600, 950)],
-        [P(800, 950), P(920, 950), P(920, 300), P(617, 300)],
-        [P(617, 600), P(920, 600)],
-        [P(383, 300), P(90, 300), P(90, 1150), P(400, 1150)],
-        [P(383, 600), P(90, 600)]
-      ]
-    },
-    {
-      id: 'parallel2', label: '병렬 (전구2·스위치2)', short: '병렬·스위치2',
-      ledCount: 2, swCount: 2,
-      comps: {
-        led1: { x: 0.300, y: 0.344, rot: 90, rev: false },
-        led2: { x: 0.700, y: 0.344, rot: 90, rev: false },
-        sw1: { x: 0.300, y: 0.617, rot: 90 },
-        sw2: { x: 0.700, y: 0.617, rot: 90 },
-        battery: { x: 0.500, y: 0.898, rot: 0, rev: false }
-      },
-      wires: [
-        [P(230, 180), P(770, 180)],
-        [P(230, 1000), P(770, 1000)],
-        [P(600, 1150), P(600, 1000)],
-        [P(400, 1150), P(60, 1150), P(60, 180), P(230, 180)],
-        [P(300, 323), P(300, 180)],
-        [P(300, 557), P(300, 690)],
-        [P(300, 890), P(300, 1000)],
-        [P(700, 323), P(700, 180)],
-        [P(700, 557), P(700, 690)],
-        [P(700, 890), P(700, 1000)]
+        [P(280, 224), P(280, 96), P(720, 96), P(720, 224)],
+        [P(280, 224), P(72, 224), P(72, 1080), P(404, 1080)],
+        [P(596, 1080), P(596, 950), P(280, 950), P(280, 832)],
+        [P(596, 1080), P(596, 950), P(720, 950), P(720, 832)],
+        [P(280, 648), P(280, 436)],
+        [P(720, 648), P(720, 436)]
       ]
     }
   ];
 
-  function templateHoles(tpl) {
-    var h = {};
-    ['led1', 'led2', 'sw1', 'sw2'].forEach(function (id) {
-      if (tpl.comps[id]) h[id] = { x: tpl.comps[id].x, y: tpl.comps[id].y };
-    });
-    return h;
-  }
-
   root.PaperCircuit = {
-    LW: LW, LH: LH, TERM_TOL: TERM_TOL, WIRE_TOL: WIRE_TOL,
-    LED_TX: LED_TX, SW_TX: SW_TX, BAT_TX: BAT_TX,
+    LW: LW, LH: LH, TERM_TOL: TERM_TOL, WIRE_TOL: WIRE_TOL, SNAP_TERM: SNAP_TERM,
+    LED_TX: LED_TX, SW_TX: SW_TX, BAT_TX: BAT_TX, LED_R: LED_R, SW_POST: SW_POST, BAT_HW: BAT_HW,
+    MIN: MIN, MAX: MAX,
     compIds: compIds, angleOf: angleOf, terminals: terminals,
     dist: dist, pointSeg: pointSeg, polysTouch: polysTouch, segSeg: segSeg,
-    validate: validate, TEMPLATES: TEMPLATES, templateHoles: templateHoles,
-    TOPO_NAME: TOPO_NAME
+    validate: validate, solve: solve, topologyOf: topologyOf,
+    TEMPLATES: TEMPLATES, TOPO_NAME: TOPO_NAME
   };
 })(typeof window !== 'undefined' ? window : globalThis);
